@@ -195,7 +195,7 @@
     function stepSize(v){return v<100000?10000:(v<500000?20000:50000);}
     function drawStake(){stakeEl.textContent=(stake/1000)+'K GOLD';document.getElementById('goldBalance').textContent='BALANCE: '+playerGold.toLocaleString('en-US')+' GOLD';document.getElementById('stakeMinus').disabled=stake<=1000;document.getElementById('stakePlus').disabled=stake>=Math.min(1000000,playerGold);}
     document.getElementById('stakePlus').onclick=()=>{const n=stake+stepSize(stake);if(n<=playerGold&&n<=1000000)stake=n;drawStake();};
-    document.getElementById('stakeMinus').onclick=()=>{stake=Math.max(1000,stake-stepSize(stake-1));drawStake();};
+    document.getElementById('stakeMinus').onclick=()=>{if(stake>500000)stake=Math.max(500000,stake-50000);else if(stake>100000)stake=Math.max(100000,stake-20000);else stake=Math.max(1000,stake-10000);drawStake();};
     document.querySelectorAll('.mapChoice').forEach(b=>b.onclick=()=>{chosenMap=b.dataset.map;document.querySelectorAll('.mapChoice').forEach(x=>x.classList.toggle('selected',x===b));});
     document.getElementById('findRivalBtn').onclick=()=>{const s=document.getElementById('matchStatus');s.innerHTML='● SEARCH REQUEST READY<br>Map: '+chosenMap+' · Entry: '+stake.toLocaleString('en-US')+' GOLD<br>Matching rule: seek the same stake first, then a nearby lower or higher stake within the fair-match range. Real matchmaking activates after server integration.';};
     drawStake();
