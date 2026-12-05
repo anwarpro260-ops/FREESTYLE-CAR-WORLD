@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#090b16">
+  <title>FREESTYLE CAR WORLD</title>
+  <style>
+    *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090b16;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+    #game{position:fixed;inset:0} canvas{display:block;width:100%;height:100%}
+    .hud{position:fixed;inset:0;pointer-events:none;padding:18px}
+    .brand{font-weight:900;letter-spacing:2px;font-size:15px;text-shadow:0 0 14px #8b5cf6}
+    .stats{position:absolute;top:18px;right:18px;text-align:right;font-weight:800}
+    .speed{font-size:30px;color:#c4b5fd}.unit{font-size:10px;letter-spacing:2px;color:#cbd5e1}
+    .hint{position:absolute;top:58px;left:18px;color:#cbd5e1;font-size:11px}
+    .controls{position:fixed;left:0;right:0;bottom:22px;display:flex;justify-content:space-between;align-items:end;padding:0 22px;pointer-events:none}
+    .steer{pointer-events:auto;width:76px;height:76px;border:1px solid #a78bfa99;border-radius:22px;background:#17142bcc;color:white;font-size:30px;font-weight:bold;box-shadow:0 0 22px #7c3aed33;touch-action:none}
+    .boost{pointer-events:auto;width:88px;height:88px;border:2px solid #22d3ee;border-radius:50%;background:#082b40cc;color:#a5f3fc;font-weight:900;letter-spacing:1px;box-shadow:0 0 24px #06b6d455;touch-action:none}
+    .controls small{display:block;font-size:9px;margin-top:3px;color:#cbd5e1}
+    .footer{position:absolute;bottom:122px;left:0;right:0;text-align:center;color:#cbd5e1;font-size:10px;letter-spacing:1px}
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <div class="hud">
+    <div class="brand">FREESTYLE CAR WORLD</div>
+    <div class="hint">EARLY PROTOTYPE · BUILD 001</div>
+    <div class="stats"><div class="speed"><span id="speed">0</span></div><div class="unit">KM/H</div></div>
+    <div class="footer">AUTO ACCELERATION · HOLD BOOST FOR EXTRA POWER</div>
+  </div>
+  <div class="controls">
+    <button class="steer" id="left" aria-label="Steer left">‹<small>LEFT</small></button>
+    <button class="boost" id="boost">BOOST<small>HOLD</small></button>
+    <button class="steer" id="right" aria-label="Steer right">›<small>RIGHT</small></button>
+  </div>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+    const host = document.querySelector('#game');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x101426);
+    scene.fog = new THREE.Fog(0x101426, 24, 115);
+    const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 180);
+    camera.position.set(0, 5.4, 10.5);
+    const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    host.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xb9c8ff, 0x202030, 2));
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(-5, 10, 7); key.castShadow = true; scene.add(key);
+
+    const roadMat = new THREE.MeshStandardMaterial({color:0x252936, roughness:0.92});
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(13, 180), roadMat);
+    road.rotation.x = -Math.PI/2; road.position.z = -38; road.receiveShadow = true; scene.add(road);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), new THREE.MeshStandardMaterial({color:0x111827}));
+    ground.rotation.x = -Math.PI/2; ground.position.y = -0.08; ground.position.z = -38; scene.add(ground);
+    const edgeMat = new THREE.MeshStandardMaterial({color:0x9b5cff, emissive:0x4c1d95, emissiveIntensity:1.4});
+    for (const x of [-6.35,6.35]) { const edge = new THREE.Mesh(new THREE.BoxGeometry(.08,.035,180),edgeMat); edge.position.set(x,.025,-38); scene.add(edge); }
+    const dashMat = new THREE.MeshStandardMaterial({color:0xd8defa, emissive:0x475569, emissiveIntensity:.35});
+    const dashes=[];
+    for(let z=-120;z<12;z+=8){const d=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,3.4),dashMat);d.position.set(0,.03,z);scene.add(d);dashes.push(d);}
+
+    const car = new THREE.Group(); scene.add(car);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.85,.48,3.65),new THREE.MeshStandardMaterial({color:0x7c3aed,metalness:.72,roughness:.28}));
+    body.position.y=.72; body.castShadow=true; car.add(body);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.48,.58,1.72),new THREE.MeshStandardMaterial({color:0x111827,metalness:.5,roughness:.18}));
+    cabin.position.set(0,1.2,-.18); cabin.castShadow=true; car.add(cabin);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.78,.12,.9),new THREE.MeshStandardMaterial({color:0xa78bfa,metalness:.7,roughness:.24}));
+    hood.position.set(0,.99,-1.25); car.add(hood);
+    const wheelMat = new THREE.MeshStandardMaterial({color:0x08090d,roughness:.9});
+    const rimMat = new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:.85,roughness:.25});
+    for(const x of [-.98,.98]) for(const z of [-1.15,1.15]){
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,20),wheelMat);
+      wheel.rotation.z=Math.PI/2;wheel.position.set(x,.47,z);wheel.castShadow=true;car.add(wheel);
+      const rim=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.3,16),rimMat);
+      rim.rotation.z=Math.PI/2;rim.position.set(x*1.005,.47,z);car.add(rim);
+    }
+    const glow=new THREE.PointLight(0x8b5cf6,2.2,5);glow.position.set(0,.45,1.5);car.add(glow);
+    car.position.set(0,0,3.5);
+
+    let steer=0, boosting=false, speed=0, targetX=0;
+    const bindHold=(id,fn)=>{const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();fn(true)});for(const ev of ['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>fn(false));};
+    bindHold('left',v=>{if(v)steer=-1;else if(steer===-1)steer=0});
+    bindHold('right',v=>{if(v)steer=1;else if(steer===1)steer=0});
+    bindHold('boost',v=>boosting=v);
+
+    let last=performance.now();
+    function animate(now){
+      requestAnimationFrame(animate);
+      const dt=Math.min((now-last)/1000,.04);last=now;
+      speed=Math.min(260,speed+(boosting?38:13)*dt);
+      const desired=steer*4.2;
+      targetX += (desired-targetX)*Math.min(1,dt*3.2);
+      car.position.x += (targetX-car.position.x)*Math.min(1,dt*4);
+      car.position.x=THREE.MathUtils.clamp(car.position.x,-4.5,4.5);
+      car.rotation.z=THREE.MathUtils.lerp(car.rotation.z,-steer*.08,dt*4);
+      const move=(speed/42)*dt;
+      for(const d of dashes){d.position.z+=move*9;if(d.position.z>8)d.position.z-=128;}
+      camera.position.x += (car.position.x*.28-camera.position.x)*dt*2;
+      camera.lookAt(car.position.x*.18,1,-4);
+      document.querySelector('#speed').textContent=Math.round(speed);
+      renderer.render(scene,camera);
+    }
+    requestAnimationFrame(animate);
+    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  </script>
+</body>
+</html>
