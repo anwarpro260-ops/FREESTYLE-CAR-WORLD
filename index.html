@@ -40,6 +40,17 @@
     .tinyNote{font-size:10px;color:#94a3b8;line-height:1.5;margin-top:10px}
     @media (max-height:650px){.menuCard{margin-top:16px;padding:12px}.menuBtn{padding:11px}.logo{font-size:25px}}
 
+
+    .setupGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+    .mapChoice{padding:12px 7px;border:1px solid #ffffff30;border-radius:13px;background:#15172b;color:#fff;font-size:11px;font-weight:800}
+    .mapChoice.selected{border:2px solid #22d3ee;background:#172b43;box-shadow:0 0 15px #22d3ee33}
+    .mapChoice small{display:block;color:#a5b4fc;font-size:9px;margin-top:5px}
+    .stakeRow{display:flex;align-items:center;justify-content:center;gap:16px;margin:15px 0}
+    .stepBtn{width:48px;height:48px;border-radius:14px;border:1px solid #a78bfa;background:#251b45;color:white;font-size:27px;font-weight:900}
+    .stakeValue{min-width:125px;font-size:25px;font-weight:1000;color:#facc15;text-shadow:0 0 14px #f59e0b66}
+    .balanceText{font-size:11px;color:#cbd5e1}
+    .sectionLabel{font-size:10px;color:#c4b5fd;letter-spacing:2px;font-weight:900;margin-top:14px}
+
   </style>
 </head>
 <body>
@@ -59,7 +70,7 @@
       <button class="menuBtn" id="garageBtn">GARAGE</button>
       <button class="menuBtn" id="shopBtn">CAR SHOP</button>
       <button class="menuBtn secondary" id="quickDriveBtn">QUICK DRIVE · DEMO</button>
-      <div class="wallet"><span>◈ 1,000 COINS</span><span>◆ 50 GEMS</span></div>
+      <div class="wallet"><span>🟡 200K GOLD</span><span>💎 50 DIAMOND</span></div>
     </div>
     <div class="tinyNote">PORTRAIT MODE · ONLINE MULTIPLAYER SETUP IN PROGRESS</div>
   </section>
@@ -76,6 +87,32 @@
       <div class="tinyNote">Next technical step: connect a real multiplayer server so players can meet and race live.</div>
     </div>
   </section>
+
+  <section class="screen hidden" id="raceSetupScreen">
+    <div class="logo">RACE <span style="color:#facc15">MATCH</span></div>
+    <div class="sub">CHOOSE YOUR GOLD ENTRY</div>
+    <div class="menuCard">
+      <div class="sectionLabel">YOUR GOLD</div>
+      <div class="balanceText" id="goldBalance">BALANCE: 200,000 GOLD</div>
+      <div class="stakeRow">
+        <button class="stepBtn" id="stakeMinus">−</button>
+        <div class="stakeValue" id="stakeValue">10K GOLD</div>
+        <button class="stepBtn" id="stakePlus">+</button>
+      </div>
+      <div class="tinyNote">Choose your entry amount. The rival search will look for a player or bot with a close entry amount.</div>
+      <div class="sectionLabel">CHOOSE MAP</div>
+      <div class="setupGrid">
+        <button class="mapChoice selected" data-map="CITY">CITY STREETS<small>Night city · freestyle</small></button>
+        <button class="mapChoice" data-map="DESERT">DESERT ROAD<small>Sand · open highway</small></button>
+        <button class="mapChoice" data-map="WINTER">WINTER PASS<small>Snow · mountain turns</small></button>
+        <button class="mapChoice" data-map="STADIUM">FOOTBALL ARENA<small>Spectators around the track</small></button>
+      </div>
+      <div class="serverState" id="matchStatus">● READY TO SEARCH<br>Online matching needs the real game server connection.</div>
+      <button class="menuBtn primary" id="findRivalBtn">PLAY · FIND RIVAL</button>
+      <button class="backBtn" id="backOnlineBtn">← BACK</button>
+    </div>
+  </section>
+
   <section class="screen hidden" id="infoScreen">
     <div class="logo">FREESTYLE<br>CAR WORLD</div>
     <div class="menuCard"><div class="onlineTitle" id="infoTitle">GARAGE</div><div class="onlineDesc" id="infoDesc">This section is being built.</div><button class="menuBtn" id="infoBackBtn">BACK</button></div>
@@ -147,12 +184,24 @@
     bindHold('boost',v=>boosting=v);
 
 
-    const screens = ['loadingScreen','mainMenu','onlineScreen','infoScreen'];
+    const screens = ['loadingScreen','mainMenu','onlineScreen','raceSetupScreen','infoScreen'];
     function showScreen(id){screens.forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==id));}
     let load=0;
     const loadTimer=setInterval(()=>{load=Math.min(100,load+5);document.getElementById('loadFill').style.width=load+'%';document.getElementById('loadText').textContent='INITIALIZING GAME... '+load+'%';if(load>=100){clearInterval(loadTimer);setTimeout(()=>showScreen('mainMenu'),350);}},65);
-    document.getElementById('onlineBtn').onclick=()=>showScreen('onlineScreen');
+    document.getElementById('onlineBtn').onclick=()=>showScreen('raceSetupScreen');
+
+    let playerGold=200000, stake=10000, chosenMap='CITY';
+    const stakeEl=document.getElementById('stakeValue');
+    function stepSize(v){return v<100000?10000:(v<500000?20000:50000);}
+    function drawStake(){stakeEl.textContent=(stake/1000)+'K GOLD';document.getElementById('goldBalance').textContent='BALANCE: '+playerGold.toLocaleString('en-US')+' GOLD';document.getElementById('stakeMinus').disabled=stake<=1000;document.getElementById('stakePlus').disabled=stake>=Math.min(1000000,playerGold);}
+    document.getElementById('stakePlus').onclick=()=>{const n=stake+stepSize(stake);if(n<=playerGold&&n<=1000000)stake=n;drawStake();};
+    document.getElementById('stakeMinus').onclick=()=>{stake=Math.max(1000,stake-stepSize(stake-1));drawStake();};
+    document.querySelectorAll('.mapChoice').forEach(b=>b.onclick=()=>{chosenMap=b.dataset.map;document.querySelectorAll('.mapChoice').forEach(x=>x.classList.toggle('selected',x===b));});
+    document.getElementById('findRivalBtn').onclick=()=>{const s=document.getElementById('matchStatus');s.innerHTML='● SEARCH REQUEST READY<br>Map: '+chosenMap+' · Entry: '+stake.toLocaleString('en-US')+' GOLD<br>Matching rule: seek the same stake first, then a nearby lower or higher stake within the fair-match range. Real matchmaking activates after server integration.';};
+    drawStake();
+
     document.getElementById('backMenuBtn').onclick=()=>showScreen('mainMenu');
+    document.getElementById('backOnlineBtn').onclick=()=>showScreen('mainMenu');
     document.getElementById('connectBtn').onclick=()=>{document.getElementById('serverState').innerHTML='● SERVER LINK REQUIRED<br>Your player name is ready, but a real online server must be connected before multiplayer can start.';};
     document.getElementById('roomsBtn').onclick=()=>{document.getElementById('serverState').innerHTML='● ROOM SEARCH WAITING<br>Room search will work after the multiplayer server is connected.';};
     function info(title,desc){document.getElementById('infoTitle').textContent=title;document.getElementById('infoDesc').textContent=desc;showScreen('infoScreen');}
