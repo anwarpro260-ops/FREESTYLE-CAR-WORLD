@@ -131,6 +131,51 @@
   </div>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
+    import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
+    import { getDatabase, ref, onValue } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js';
+
+    // Public Firebase Web configuration for FREESTYLE CAR WORLD.
+    const firebaseConfig = {
+      apiKey: "AIzaSyDQgicOH4OpIpEaI_U2YvkBCqPSqAyd_iI",
+      authDomain: "freestyle-car-world.firebaseapp.com",
+      databaseURL: "https://freestyle-car-world-default-rtdb.firebaseio.com",
+      projectId: "freestyle-car-world",
+      storageBucket: "freestyle-car-world.firebasestorage.app",
+      messagingSenderId: "242682951441",
+      appId: "1:242682951441:web:0d54be2ab609f0b6c27eb0",
+      measurementId: "G-05ZRSSVXL6"
+    };
+    const firebaseApp = initializeApp(firebaseConfig);
+    const auth = getAuth(firebaseApp);
+    const googleProvider = new GoogleAuthProvider();
+    const database = getDatabase(firebaseApp);
+
+    const firebaseState = { databaseConnected: false, user: null };
+    const authStateEl = document.getElementById('serverState');
+    function renderFirebaseStatus(message) {
+      if (!authStateEl) return;
+      const account = firebaseState.user ? 'SIGNED IN: ' + (firebaseState.user.displayName || firebaseState.user.email || 'Google player') : 'NOT SIGNED IN';
+      const db = firebaseState.databaseConnected ? 'DATABASE: CONNECTED' : 'DATABASE: WAITING';
+      authStateEl.innerHTML = '● FIREBASE ACCOUNT: ' + account + '<br>' + db + '<br>' + message;
+    }
+    onValue(ref(database, '.info/connected'), snapshot => {
+      firebaseState.databaseConnected = snapshot.val() === true;
+      renderFirebaseStatus('Firebase services are linked. Live race matchmaking still needs secure game-room logic.');
+    }, error => {
+      renderFirebaseStatus('Database status unavailable: ' + error.message);
+    });
+    onAuthStateChanged(auth, user => {
+      firebaseState.user = user;
+      if (user) {
+        const nameInput = document.getElementById('playerName');
+        if (nameInput && !nameInput.value.trim()) nameInput.value = user.displayName || 'StreetRacer';
+      }
+      renderFirebaseStatus(user ? 'Google sign-in is active. Multiplayer races are not enabled yet.' : 'Tap CONNECT TO NETWORK to sign in with Google.');
+    });
+    getRedirectResult(auth).catch(error => {
+      renderFirebaseStatus('Google sign-in error: ' + error.message);
+    });
 
     const host = document.querySelector('#game');
     const scene = new THREE.Scene();
@@ -202,7 +247,22 @@
 
     document.getElementById('backMenuBtn').onclick=()=>showScreen('mainMenu');
     document.getElementById('backOnlineBtn').onclick=()=>showScreen('mainMenu');
-    document.getElementById('connectBtn').onclick=()=>{document.getElementById('serverState').innerHTML='● SERVER LINK REQUIRED<br>Your player name is ready, but a real online server must be connected before multiplayer can start.';};
+    document.getElementById('connectBtn').onclick=async()=>{
+      const button=document.getElementById('connectBtn');
+      button.disabled=true;
+      button.textContent='OPENING GOOGLE SIGN-IN...';
+      try {
+        if (auth.currentUser) {
+          renderFirebaseStatus('You are already signed in with Google. Live matchmaking is still under development.');
+        } else {
+          await signInWithRedirect(auth, googleProvider);
+        }
+      } catch (error) {
+        renderFirebaseStatus('Sign-in failed: '+error.message);
+        button.disabled=false;
+        button.textContent='CONNECT TO NETWORK';
+      }
+    };
     document.getElementById('roomsBtn').onclick=()=>{document.getElementById('serverState').innerHTML='● ROOM SEARCH WAITING<br>Room search will work after the multiplayer server is connected.';};
     function info(title,desc){document.getElementById('infoTitle').textContent=title;document.getElementById('infoDesc').textContent=desc;showScreen('infoScreen');}
     document.getElementById('garageBtn').onclick=()=>info('GARAGE','Your 3D car garage will show owned cars, paint, rims, body kits, spoilers, suspension and nitro upgrades.');
